@@ -1,0 +1,14 @@
+{
+  "name": "hr-intelligence-sample-data",
+  "private": true,
+  "type": "module",
+  "description": "Builds the browser sample database (PGlite) from the original data scripts and a local ML run.",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.1",
+    "@electric-sql/pglite-socket": "0.3.1",
+    "pg": "^8.20.0"
+  }
+}

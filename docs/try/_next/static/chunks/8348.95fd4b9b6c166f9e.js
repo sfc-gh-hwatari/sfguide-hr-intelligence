@@ -1,0 +1,1 @@
+"use strict";(self.webpackChunk_N_E=self.webpackChunk_N_E||[]).push([[8348],{98348:(e,n,s)=>{s.r(n),s.d(n,{GET:()=>u});var t=s(35945),a=s(23413);async function u(){let e=await (0,a.Ht)();return t.R.json(e)}}}]);

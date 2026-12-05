@@ -1,0 +1,14 @@
+{
+  "name": "hr-intelligence-tools",
+  "private": true,
+  "type": "module",
+  "description": "Checks and screenshots of the browser-only sample build (Playwright).",
+  "scripts": {
+    "smoke": "node smoke.mjs",
+    "interact": "node interact.mjs",
+    "capture": "node capture-screenshots.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
+}

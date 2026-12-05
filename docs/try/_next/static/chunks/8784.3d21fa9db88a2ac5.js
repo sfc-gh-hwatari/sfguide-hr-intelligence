@@ -1,0 +1,12 @@
+"use strict";(self.webpackChunk_N_E=self.webpackChunk_N_E||[]).push([[8784],{18784:(e,r,t)=>{t.r(r),t.d(r,{DELETE:()=>i,GET:()=>d,POST:()=>u});var a=t(35945),s=t(16757),n=t(23413);let E=null;function o(){return E??=(0,s.E)("ALTER TABLE hr.agent_threads ADD COLUMN IF NOT EXISTS owner_username text").catch(e=>{throw E=null,e})}async function d(){let e=await (0,n.Ht)();if(!e)return a.R.json({error:"認証が必要です"},{status:401});try{await o();let r=(await (0,s.E)(`SELECT thread_id AS "THREAD_ID", title AS "TITLE",
+        created_at AS "CREATED_AT", updated_at AS "UPDATED_AT",
+        COALESCE(messages, '[]'::jsonb) AS "MESSAGES",
+        COALESCE(parent_message_id, '0') AS "PARENT_MESSAGE_ID"
+       FROM hr.agent_threads
+       WHERE owner_username = $1
+       ORDER BY updated_at DESC
+       LIMIT 30`,[e.username])).map(e=>({threadId:e.THREAD_ID,title:e.TITLE,parentMessageId:e.PARENT_MESSAGE_ID||"0",messages:"string"==typeof e.MESSAGES?JSON.parse(e.MESSAGES):e.MESSAGES||[],createdAt:e.CREATED_AT,updatedAt:e.UPDATED_AT}));return a.R.json(r)}catch(e){return console.error("Thread list error:",e),a.R.json([],{status:500})}}async function u(e){let r=await (0,n.Ht)();if(!r)return a.R.json({error:"認証が必要です"},{status:401});try{let{threadId:t,title:n,parentMessageId:E,messages:d}=await e.json();if(!t)return a.R.json({error:"threadId required"},{status:400});await o();let u=await (0,s.E)(`INSERT INTO hr.agent_threads (thread_id, title, parent_message_id, messages, owner_username, updated_at)
+       VALUES ($1, $2, $3, $4::jsonb, $5, NOW())
+       ON CONFLICT (thread_id) DO UPDATE SET title = $2, parent_message_id = $3, messages = $4::jsonb, updated_at = NOW()
+       WHERE hr.agent_threads.owner_username = EXCLUDED.owner_username
+       RETURNING thread_id`,[t,n||"新しい会話",E||"0",JSON.stringify(d||[]),r.username]);if(0===u.length)return a.R.json({error:"Thread not found"},{status:404});return a.R.json({ok:!0})}catch(e){return console.error("Thread save error:",e),a.R.json({error:"Failed to save thread"},{status:500})}}async function i(e){let r=await (0,n.Ht)();if(!r)return a.R.json({error:"認証が必要です"},{status:401});try{let{searchParams:t}=new URL(e.url),n=t.get("threadId");if(!n)return a.R.json({error:"threadId required"},{status:400});return await o(),await (0,s.E)("DELETE FROM hr.agent_threads WHERE thread_id = $1 AND owner_username = $2",[n,r.username]),a.R.json({ok:!0})}catch(e){return console.error("Thread delete error:",e),a.R.json({error:"Failed to delete"},{status:500})}}}}]);

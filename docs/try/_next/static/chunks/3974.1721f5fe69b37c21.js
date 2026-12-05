@@ -1,0 +1,1 @@
+"use strict";(self.webpackChunk_N_E=self.webpackChunk_N_E||[]).push([[3974],{43974:(s,e,c)=>{c.r(e),c.d(e,{POST:()=>t});var n=c(35945),u=c(23413);async function t(){let s=n.R.json({success:!0}),{name:e,options:c}=(0,u.eC)();return s.cookies.set(e,"",c),s}}}]);

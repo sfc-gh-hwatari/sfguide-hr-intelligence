@@ -1,0 +1,6 @@
+"use strict";(self.webpackChunk_N_E=self.webpackChunk_N_E||[]).push([[1890],{1890:(E,r,t)=>{t.r(r),t.d(r,{POST:()=>T});var e=t(35945),s=t(91829),n=t(23413);async function T(E){if(!await (0,n.Ht)())return e.R.json({error:"認証が必要です"},{status:401});try{let{query:r}=await E.json();if(!r||"string"!=typeof r||r.length>500)return e.R.json({error:"不正な検索クエリ"},{status:400});let t=r.trim();if(!t)return e.R.json([]);let n=JSON.stringify({query:t,columns:["EMPLOYEE_ID","EMPLOYEE_NAME","DEPT_NAME","POSITION_TITLE","GRADE","SKILLS_TEXT"],limit:10}),T=await (0,s.P)(`
+      SELECT SNOWFLAKE.CORTEX.SEARCH_PREVIEW(
+        'HR_ANALYTICS.PUBLIC.TALENT_SEARCH_SERVICE',
+        ?
+      ) AS RESULT
+    `,[n]);if(!T||0===T.length)return e.R.json([]);let L=T[0].RESULT,S=(("string"==typeof L?JSON.parse(L):L).results||[]).map(E=>({EMPLOYEE_CODE:E.EMPLOYEE_ID||"",FULL_NAME:E.EMPLOYEE_NAME||"",DEPT_NAME:E.DEPT_NAME||"",POSITION_TITLE:E.POSITION_TITLE||"",GRADE:E.GRADE||"",SKILLS:E.SKILLS_TEXT||""}));return e.R.json(S)}catch(E){return console.error("Search error:",E),e.R.json({error:"検索に失敗しました"},{status:500})}}}}]);

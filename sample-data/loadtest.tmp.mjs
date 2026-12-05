@@ -1,0 +1,14 @@
+import { PGlite } from "@electric-sql/pglite";
+import { readFileSync } from "node:fs";
+const t0 = Date.now();
+const db = await PGlite.create({ loadDataDir: new Blob([readFileSync(process.argv[2])]), relaxedDurability: true });
+console.log("start:", Date.now() - t0, "ms");
+const q = async (label, sql, p) => { const s = Date.now(); const r = await db.query(sql, p); console.log(`${label}: ${Date.now() - s} ms, ${r.rows.length} rows`, JSON.stringify(r.rows[0]).slice(0, 140)); };
+await q("employee 8869", "select employee_id, last_name||first_name n, hire_date, created_at from hr.employees where employee_id = $1", [8869]);
+await q("dept headcount", "select d.dept_name, count(*) from hr.employees e join hr.departments d on d.dept_id=e.dept_id where e.status='active' group by 1 order by 2 desc limit 5");
+await q("risk top", "select pr.employee_id, pr.risk_score from hr_lake.prediction_results pr where pr.risk_label='high' order by risk_score desc limit 5");
+await q("shap 8869", "select s.feature_name, s.shap_value from hr_lake.shap_results s join hr_lake.prediction_results pr on s.prediction_id = pr.id where pr.employee_id = $1 and s.model_type='attrition' order by abs(s.shap_value) desc limit 10", [8869]);
+await q("eval dist 2025-H2", "select grade, count(*) from hr.evaluations where period='2025-H2' group by 1 order by 1");
+await q("int[] param", "select count(*) from hr.departments where dept_id = ANY($1::int[]) or parent_dept_id = ANY($1::int[])", [[10, 11, 46]]);
+const w = (await db.query("select pg_wal_lsn_diff(pg_current_wal_lsn(), '0/0') b")).rows[0].b;
+console.log("WAL position after queries:", (Number(w) / 1e6).toFixed(2), "MB");

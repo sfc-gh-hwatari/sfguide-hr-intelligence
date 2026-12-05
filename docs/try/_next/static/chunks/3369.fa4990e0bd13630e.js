@@ -1,0 +1,13 @@
+"use strict";(self.webpackChunk_N_E=self.webpackChunk_N_E||[]).push([[3369],{53369:(e,r,t)=>{t.r(r),t.d(r,{POST:()=>l});var a=t(35945),o=t(16757),s=t(23413),_=t(91341),n=t(39171);async function l(e){let r=await (0,s.Ht)(),t=(0,s.cl)(r,["HR_ADMIN"]);if(!t.ok)return a.R.json(t.body,{status:t.status});try{let{grade:r,axes:t,period:s}=await e.json();if(!r||!t)return a.R.json({error:"grade と axes が必要です"},{status:400});let l=n.h9.reduce((e,r)=>e+(t[r]?.weight??0),0);if(Math.abs(l-1)>=n.e2)return a.R.json({error:`重みの合計が ${l.toFixed(3)} です。1.000 にしてください`},{status:400});let i={growth:t.growth,expertise:t.expertise,leadership:t.leadership,problem_solving:t.problem_solving,collaboration:t.collaboration},d=(await (0,_.zn)()).get(r)??null,E=(await (0,o.E)(`SELECT eqs.employee_id AS "EMPLOYEE_ID",
+         e.last_name || e.first_name AS "NAME", d.dept_name AS "DEPT_NAME",
+         eqs.growth_score AS "GROWTH_SCORE", eqs.expertise_score AS "EXPERTISE_SCORE",
+         eqs.leadership_score AS "LEADERSHIP_SCORE", eqs.problem_solving_score AS "PROBLEM_SOLVING_SCORE",
+         eqs.collaboration_score AS "COLLABORATION_SCORE",
+         eqs.expectation_gap AS "EXPECTATION_GAP", eqs.standard_grade AS "STANDARD_GRADE"
+       FROM hr.eval_quantified_scores eqs
+       JOIN hr.employees e ON eqs.employee_id = e.employee_id
+       JOIN hr.positions pos ON e.position_id = pos.position_id
+       LEFT JOIN hr.departments d ON e.dept_id = d.dept_id
+       WHERE pos.grade = $1
+         AND eqs.growth_score IS NOT NULL
+         AND ($2::text IS NULL OR eqs.period = $2)`,[r,s??null])).map(e=>{let r={growth:Number(e.GROWTH_SCORE),expertise:Number(e.EXPERTISE_SCORE),leadership:Number(e.LEADERSHIP_SCORE),problem_solving:Number(e.PROBLEM_SOLVING_SCORE),collaboration:Number(e.COLLABORATION_SCORE)},t=(0,n.ae)(r,i),a=(0,n.$R)(t.expectationGap),o=null!==e.EXPECTATION_GAP?Number(e.EXPECTATION_GAP):d?(0,n.ae)(r,d).expectationGap:null,s=e.STANDARD_GRADE??(null!==o?(0,n.$R)(o):null);return{employee_id:e.EMPLOYEE_ID,name:e.NAME,dept_name:e.DEPT_NAME,before_gap:o,after_gap:t.expectationGap,gap_delta:null===o?null:Math.round((t.expectationGap-o)*100)/100,before_grade:s,after_grade:a,grade_changed:null!==s&&s!==a}}),p=E.filter(e=>e.grade_changed),u={},O={};for(let e of E)e.before_grade&&(u[e.before_grade]=(u[e.before_grade]??0)+1),O[e.after_grade]=(O[e.after_grade]??0)+1;return a.R.json({grade:r,affected_count:E.length,grade_change_count:p.length,distribution_before:u,distribution_after:O,changes:E.sort((e,r)=>Math.abs(r.gap_delta??0)-Math.abs(e.gap_delta??0)).slice(0,100)})}catch(e){return console.error("Standards preview error:",e),a.R.json({error:"影響プレビューの計算に失敗しました"},{status:500})}}}}]);

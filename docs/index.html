@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HR Intelligence · 人事評価・離職予測・配置の例</title>
+<meta name="description" content="上長の評価入力から評価調整会議、離職予測、異動シナリオの承認・確定までを、Snowflake Postgres・Snowflake ML・Cortex AI・Snowflake App Runtime で 1 つの人事アプリにした例です。架空の社員 15,213 名のデータで、ブラウザだけで試せます。">
+<meta property="og:title" content="HR Intelligence · 人事評価・離職予測・配置の例">
+<meta property="og:description" content="評価から配置まで、人事のデータをひとつのアプリで。ブラウザだけで試せます。">
+<meta property="og:image" content="https://sfc-gh-hwatari.github.io/sfguide-hr-intelligence/images/dashboard.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2329b5e8'/%3E%3Cstop offset='1' stop-color='%231a56db'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='1' y='1' width='38' height='38' rx='11' fill='url(%23g)'/%3E%3Ccircle cx='15' cy='15' r='4.2' fill='%23fff'/%3E%3Ccircle cx='26.5' cy='17' r='3.4' fill='%23fff' opacity='.75'/%3E%3Cpath d='M7.5 30c1.2-5 4.2-7.5 7.5-7.5s6.3 2.5 7.5 7.5' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#f6f9fb;--surface:#fff;--ink:#0f2a3f;--ink2:#3b556a;--muted:#6b8093;--line:#e1e9f0;--brand:#29b5e8;--brand-ink:#0b6c94;--navy:#1a56db;--deep:#0a2a42;--chip:#eef6fb;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1622;--surface:#111f2d;--ink:#e8f1f8;--ink2:#b7c8d6;--muted:#8aa0b2;--line:#1f3446;--brand:#3cc3f2;--brand-ink:#7fd8f7;--navy:#3b82f6;--chip:#14283a;color-scheme:dark}}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.8 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;font-feature-settings:"palt"}
+a{color:var(--brand-ink)}a:hover{text-decoration-thickness:2px}
+img{max-width:100%;height:auto;display:block}
+code{font-size:.92em}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+header.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:center;gap:18px;height:58px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;text-decoration:none;color:var(--ink);letter-spacing:-.01em}
+.brand small{font-weight:600;color:var(--muted);font-size:12px}
+nav.links{margin-left:auto;display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+nav.links a{color:var(--ink2);text-decoration:none;font-size:13px;font-weight:650;padding:6px 10px;border-radius:8px}
+nav.links a:hover{background:var(--chip);color:var(--ink)}
+nav.links a.cta{background:var(--navy);color:#fff}
+.eyebrow{font-size:11.5px;font-weight:800;letter-spacing:.16em;color:var(--brand-ink);text-transform:uppercase}
+.hero{padding-top:64px;padding-bottom:28px}
+.hero h1{font-size:clamp(32px,5vw,52px);line-height:1.2;letter-spacing:-.02em;margin:14px 0 18px}
+.hero h1 span{background:linear-gradient(90deg,#1590c4,#29b5e8 45%,#1a56db);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lede{font-size:16.5px;color:var(--ink2);max-width:820px}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin:26px 0 24px}
+.btn{display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 20px;border-radius:12px;font-weight:750;font-size:14.5px;text-decoration:none}
+.btn.primary{background:var(--navy);color:#fff;box-shadow:0 10px 24px -12px rgba(26,86,219,.8)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.ghost{border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.btn small{font-weight:600;color:var(--muted);font-size:12px}
+.meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:28px}
+.meta div{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 16px;font-size:13.5px;color:var(--ink2)}
+.meta b{display:block;font-size:11px;letter-spacing:.12em;color:var(--muted);margin-bottom:2px}
+.shot{border-radius:16px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 70px -34px rgba(10,42,66,.5);background:var(--surface)}
+.note{font-size:12.5px;color:var(--muted);margin-top:12px}
+.callout{margin-top:14px;border-left:4px solid #e8a33d;background:color-mix(in srgb,#e8a33d 10%,var(--surface));border-radius:10px;padding:12px 16px;font-size:13.5px;color:var(--ink2)}
+section{padding:64px 0;border-top:1px solid var(--line)}
+section h2{font-size:clamp(24px,3.4vw,34px);line-height:1.35;letter-spacing:-.015em;margin:10px 0 16px}
+.personas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:28px 0}
+.persona{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px}
+.persona b{font-size:11px;letter-spacing:.12em;color:var(--brand-ink)}
+.persona p{margin:8px 0 0;font-weight:650}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.stat{border-radius:18px;padding:22px;background:linear-gradient(140deg,#0a2a42,#1a56db);color:#e9f6fd}
+.stat .v{font-size:40px;font-weight:800;letter-spacing:-.02em;color:#fff;line-height:1.2}
+.stat p{margin:8px 0 0;font-size:13.5px;color:#d5e6fb}
+.roles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:24px}
+.role{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+.role h3{margin:0 0 6px;font-size:16px}.role ul{margin:6px 0 0;padding-left:20px;color:var(--ink2)}
+.stop{display:grid;grid-template-columns:1fr 1.35fr;gap:36px;align-items:center;margin:44px 0}
+.stop:nth-of-type(even) .txt{order:2}
+.stop h3{font-size:21px;margin:0 0 8px;letter-spacing:-.01em}
+.stop p{color:var(--ink2);margin:0 0 12px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tags span{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--chip);color:var(--brand-ink);border:1px solid var(--line)}
+figure{margin:0}
+figcaption{font-size:12.5px;color:var(--muted);margin-top:10px}
+figcaption b{color:var(--ink2)}
+.more{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:20px}
+.more .shot{box-shadow:0 18px 40px -28px rgba(10,42,66,.45)}
+table.caps{width:100%;border-collapse:collapse;margin-top:18px;font-size:14px;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+table.caps th,table.caps td{padding:14px 16px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+table.caps th{font-size:12px;color:var(--muted);letter-spacing:.06em;background:color-mix(in srgb,var(--chip) 60%,var(--surface))}
+table.caps td:first-child{font-weight:750}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:20px}
+.step{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px}
+.step h3{margin:0 0 8px;font-size:17px}
+pre{background:#0b1f30;color:#d7ecfa;border-radius:12px;padding:14px 16px;overflow:auto;font-size:12.5px;line-height:1.7}
+.step ol,.step ul{padding-left:20px;margin:8px 0;color:var(--ink2)}
+.prompt{background:var(--chip);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13px;color:var(--ink)}
+.credit{display:flex;gap:14px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin-top:22px;font-size:14px;color:var(--ink2)}
+.credit b{color:var(--ink)}
+footer{border-top:1px solid var(--line);padding:30px 0 60px;font-size:12.5px;color:var(--muted)}
+@media (max-width:860px){.meta,.personas,.stats,.steps,.more,.roles{grid-template-columns:1fr}.stop{grid-template-columns:1fr;gap:16px}.stop:nth-of-type(even) .txt{order:0}nav.links a:not(.cta){display:none}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="#"><svg width="28" height="28" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#29b5e8"/><stop offset="1" stop-color="#1a56db"/></linearGradient></defs><rect x="1" y="1" width="38" height="38" rx="11" fill="url(#lg)"/><circle cx="15" cy="15" r="4.2" fill="#fff"/><circle cx="26.5" cy="17" r="3.4" fill="#fff" opacity=".75"/><path d="M7.5 30c1.2-5 4.2-7.5 7.5-7.5s6.3 2.5 7.5 7.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M21.8 25.6c1.2-2.3 2.9-3.4 4.7-3.4 2.6 0 4.6 2.2 5.5 6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".75"/></svg>HR Intelligence <small>人事評価・離職予測・配置の例</small></a>
+  <nav class="links" aria-label="ページ内リンク">
+    <a href="#walkthrough">ウォークスルー</a><a href="#capabilities">しくみ</a><a href="#start">はじめかた</a>
+    <a href="https://github.com/sfc-gh-hwatari/sfguide-hr-intelligence">GitHub</a>
+    <a class="cta" href="try/">Try it</a>
+  </nav>
+</div></header>
+
+<main>
+<div class="wrap hero">
+  <div class="eyebrow">人事 · タレントマネジメント · Snowflake App Runtime</div>
+  <h1>評価から配置まで、<br><span>人事のデータをひとつのアプリで。</span></h1>
+  <p class="lede">上長の評価入力から、人事の横断確認、評価調整会議、離職予測、異動シナリオと玉突き人事の承認・確定までを、ひとつの人事アプリにまとめた例です。業務データは Snowflake Postgres、予測と AI は Snowflake ML と Cortex AI が受け持ち、アプリは Snowflake App Runtime で動きます。架空の社員 15,213 名のデータで、画面をそのまま試せます。</p>
+  <div class="actions">
+    <a class="btn primary" href="try/">ブラウザで試す →</a>
+    <a class="btn ghost" href="https://github.com/Snowflake-Labs/sf-samples-jp/tree/main/demo/hr-talent-management">元のデモのコード <small>Snowflake-Labs</small></a>
+  </div>
+  <div class="meta">
+    <div><b>前提条件</b>ブラウザだけ。アカウントもインストールも不要です</div>
+    <div><b>所要時間</b>見て回るだけなら 5〜10 分</div>
+    <div><b>費用</b>サンプル版は無料。DB も計算もすべてブラウザ内です</div>
+  </div>
+  <figure class="shot"><img src="images/dashboard.jpg" width="1440" height="900" alt="ダッシュボード画面。北海道エリア本部の社員数298名、男女比、平均勤続年数、離職リスク、部門別人員構成、2025-H2 の評価分布、年齢構成、等級別人員"></figure>
+  <p class="note"><b>合成データ・説明用のロジックです。</b>社員・部署・評価・数値はすべてスクリプトで作った架空のものです。実在の企業・人物とは関係ありません。Snowflake の公式製品ではありません。</p>
+  <div class="callout"><b>AI の出力はサンプルです。</b>Cortex AI（評価コメントの採点、根拠文、比較分析、施策の提案）、Cortex Search、Cortex Agent の部分は、事前に決めたルールで作った応答で、画面に「【サンプル】」と表示します。数値はデータから計算します。「実際に LLM が答えている」とは説明しないでください。</div>
+</div>
+
+<section><div class="wrap">
+  <div class="eyebrow">課題</div>
+  <h2>評価・定着・配置が、別々の表と会議で回っている。</h2>
+  <p class="lede">上長はコメントを点数にするのに迷い、人事は部署ごとの甘辛を会議で揃え、離職の兆しや空いたポストの後任は担当者の記憶に頼りがちです。評価・1on1・経歴のデータと予測を同じ場所で扱えれば、同じ物差しで評価し、辞めそうな人に先に手を打ち、後任を根拠付きで決められます。</p>
+  <div class="personas">
+    <div class="persona"><b>上長（課長）</b><p>「部下 8 人の評価コメントを、どう点数にすればいい？」</p></div>
+    <div class="persona"><b>人事</b><p>「部署ごとの評価の甘辛を、どう揃える？」</p></div>
+    <div class="persona"><b>人事企画</b><p>「辞めそうな人と、空いたポストの後任を、根拠付きで決めたい」</p></div>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="v">15,213名</div><p>架空の社員（在籍 14,071 名）。本部 48・部署 142 の組織で、評価 44,426 件、1on1 メモ 32,453 件があります。</p></div>
+    <div class="stat"><div class="v">5軸</div><p>評価コメントを成長性・専門性・リーダーシップ・課題解決力・協調性で採点し、等級ごとの期待水準との差で推奨グレードと順位を出します。</p></div>
+    <div class="stat"><div class="v">2,131名</div><p>離職リスク「高」と予測された在籍社員。XGBoost の予測に SHAP で要因を添えます（交差検証 AUC 0.95）。</p></div>
+  </div>
+  <p class="note">数値はすべて、このページのサンプルデータから計算したものです。</p>
+  <div class="roles">
+    <div class="role"><h3>Snowflake Postgres が担う（業務データ）</h3><ul><li>社員・評価・1on1・異動案などの読み書き（約 30 テーブル）</li><li>評価の提出・差し戻し、異動案の承認・確定のトランザクション</li><li>pg_lake（Iceberg）で ML の結果をアプリから直接読む</li></ul></div>
+    <div class="role"><h3>Snowflake が担う（分析・AI）</h3><ul><li>Feature Store・Model Registry で離職・関係性・配置適合を予測し、SHAP で要因を説明</li><li>Cortex AI で評価コメントの採点、根拠文、異動の比較分析</li><li>Cortex Search と Cortex Agent（Semantic View）で人材検索と自然言語の質問</li><li>マスキングポリシー・行アクセスポリシー・アクセス履歴によるガバナンス</li></ul></div>
+  </div>
+</div></section>
+
+<section id="walkthrough"><div class="wrap">
+  <div class="eyebrow">ウォークスルー</div>
+  <h2>評価から異動の確定まで、5 つの場面</h2>
+
+  <div class="stop">
+    <div class="txt">
+      <h3>上長の評価：AI の採点を、理由をつけて直す</h3>
+      <p>課長（評価者）は、自分が評価する部下だけを「マイチーム評価」で入力します。コメントを書いて「AI で採点」すると、5 軸のスコアと採点根拠が出ます。AI は等級を知らずに全社共通の物差しで採点し、等級ごとの期待水準との差（期待比）から推奨グレードが決まります。実態と違う軸は、理由を書いて直してから提出します。</p>
+      <div class="tags"><span>AI_COMPLETE</span><span>5軸採点</span><span>期待水準</span><span>修正理由を記録</span></div>
+    </div>
+    <figure><div class="shot"><img src="images/myteam.jpg" loading="lazy" width="1440" height="900" alt="マイチーム評価の入力画面。上長コメント、AIで再採点ボタン、AIの採点根拠（サンプル）、成長性・専門性・リーダーシップの5軸スコアと等級の期待水準"></div><figcaption><b>マイチーム評価。</b>課長「内田洋平」としてログインすると、部下 8 名の 2025-H2 の評価を入力できます。</figcaption></figure>
+  </div>
+
+  <div class="stop">
+    <div class="txt">
+      <h3>人事の横断確認：全員を同じ物差しで並べる</h3>
+      <p>人事は「評価横断レビュー」で、本部の全員の評価コメントを AI で一括採点し、期待比の順に並べます。上長の修正内容と理由も見えるので、問題があれば理由をつけて差し戻せます。続く「評価調整会議」では、等級ごとに目標分布との差を見ながらグレードを調整・確定します。</p>
+      <div class="tags"><span>一括 AI 定量化</span><span>期待比</span><span>差し戻し</span><span>評価調整会議</span></div>
+    </div>
+    <figure><div class="shot"><img src="images/cross-review.jpg" loading="lazy" width="1440" height="900" alt="評価横断レビュー。対象者242名を AI 定量化し、5軸スコア、期待比、AI総合、AI推薦グレードを一覧表示"></div><figcaption><b>評価横断レビュー。</b>「AI 定量化」で、本部の 242 名分がブラウザ内で採点されます。</figcaption></figure>
+  </div>
+
+  <div class="stop">
+    <div class="txt">
+      <h3>離職予測：要因を示して、先に手を打つ</h3>
+      <p>評価の推移、1on1 の感情、昇進後の経過月数、通勤時間など 14 の特徴量から、在籍社員ごとの離職リスクを予測します。社員を選ぶと、SHAP 値で「何がリスクを押し上げているか」が分かり、その要因に合わせたリテンション施策の案まで出せます。</p>
+      <div class="tags"><span>XGBoost</span><span>SHAP</span><span>Feature Store</span><span>Model Registry</span></div>
+    </div>
+    <figure><div class="shot"><img src="images/attrition.jpg" loading="lazy" width="1440" height="900" alt="離職予測の詳細。リスクスコア99.6%、高リスク、AI分析結果（サンプル）、昇進後経過月数・リスクシグナル数などの主な影響要因、リテンション施策提案"></div><figcaption><b>離職予測の詳細。</b>要因の説明と施策はサンプル応答で、SHAP の値はサンプルデータで学習したモデルのものです。</figcaption></figure>
+  </div>
+
+  <div class="stop">
+    <div class="txt">
+      <h3>異動：シナリオと玉突きを、承認して確定する</h3>
+      <p>「異動ダッシュボード」で本部の要員・空席・リスクを見渡し、「異動シナリオ作成」で昇格・異動・退職をまとめて計画します。退職や異動申請で突然空いたポストは「玉突き人事」で、後任、その後任…と順に埋めます。各ステップで配置マッチ度と AI の比較コメントが付き、レビュー・承認を経て確定すると CSV で出力できます。</p>
+      <div class="tags"><span>What-if シナリオ</span><span>玉突き人事</span><span>配置マッチ度</span><span>承認フロー</span></div>
+    </div>
+    <figure><div class="shot"><img src="images/workforce.jpg" loading="lazy" width="1440" height="900" alt="異動ダッシュボード。在籍人数298名、空席4、離職リスク高46名・中26名、等級別人員構成とリスク分布、最近の異動・昇格の履歴"></div><figcaption><b>異動ダッシュボード。</b>等級別の人員と空席、離職リスクの分布、最近の異動・昇格をまとめて見られます。</figcaption></figure>
+  </div>
+
+  <div class="stop">
+    <div class="txt">
+      <h3>AI エージェント：人事データに日本語で質問する</h3>
+      <p>Cortex Agent が、Semantic View を使う Cortex Analyst と、人材検索の Cortex Search を使い分けて答えます。「部署ごとの社員数」「離職リスクが高い社員」「Python が得意なエンジニア」などの質問に、生成した SQL と結果の表を添えて回答します。</p>
+      <div class="tags"><span>Cortex Agent</span><span>Cortex Analyst</span><span>Semantic View</span><span>Cortex Search</span></div>
+    </div>
+    <figure><div class="shot"><img src="images/agent.jpg" loading="lazy" width="1440" height="900" alt="AIエージェント。部署ごとの社員数を教えてという質問に、本部ごとの社員数を回答（サンプル回答であることを明示）"></div><figcaption><b>AI エージェント。</b>サンプル版は画面のクイック質問 5 問に、ブラウザ内の DB で SQL を実行して答えます。</figcaption></figure>
+  </div>
+
+  <h3 style="margin-top:56px">ほかの画面（全 23 画面）</h3>
+  <div class="more">
+    <figure><div class="shot"><img src="images/employee.jpg" loading="lazy" width="1440" height="900" alt="社員詳細。基本情報、スキル、評価履歴、1on1メモと、離職リスク・関係性スコアなどの ML インサイト"></div><figcaption><b>社員詳細。</b>経歴・スキル・評価・1on1 と、ML の予測をまとめて見られます。</figcaption></figure>
+    <figure><div class="shot"><img src="images/governance.jpg" loading="lazy" width="1440" height="900" alt="ガバナンス監査。ロール別データ表示デモで、HR_ADMIN・HR_MANAGER・HR_VIEWER ごとの給与・メールアドレスのマスキングを比較"></div><figcaption><b>ガバナンス監査。</b>ロールごとのマスキング、ポリシー、アクセス履歴を確認できます。</figcaption></figure>
+    <figure><div class="shot"><img src="images/chain.jpg" loading="lazy" width="1440" height="900" alt="玉突き人事シミュレーション。異動・退職で空席になるイベントの一覧から、シミュレーションを始める"></div><figcaption><b>玉突き人事。</b>空席イベントを選ぶと、後任候補をマッチ度と AI のコメントで比べられます。</figcaption></figure>
+    <figure><div class="shot"><img src="images/login.jpg" loading="lazy" width="1440" height="900" alt="ログイン画面。人事管理者、部門マネージャー、一般閲覧者、評価者（課長）の4つのロールを選べる"></div><figcaption><b>4 つのロール。</b>人事管理者・部門マネージャー・閲覧者・評価者（課長）で、見える範囲とマスキングが変わります。</figcaption></figure>
+  </div>
+</div></section>
+
+<section id="capabilities"><div class="wrap">
+  <div class="eyebrow">しくみ</div>
+  <h2>Live 版とサンプル版</h2>
+  <p class="lede"><b>Live 版</b>は Snowflake App Runtime で動く Next.js アプリで、74 本の API が Snowflake Postgres と Snowflake にクエリします。ここで公開している<b>サンプル版</b>は、同じ画面と同じ API のコードを、そのままブラウザの中で動かします。DB は WebAssembly 版の Postgres（PGlite）で、元のデモのスクリプトをそのまま実行して作ったデータを読み込みます。</p>
+  <table class="caps">
+    <thead><tr><th>Snowflake の機能</th><th>Live 版での使い方</th><th>サンプル版での扱い</th></tr></thead>
+    <tbody>
+      <tr><td>Snowflake Postgres ／ pg_lake</td><td>社員・評価・異動案などの業務データを読み書きし、ML の結果を Iceberg 経由で読みます</td><td>同じテーブルを PGlite に読み込み、元の API の SQL をそのまま実行（再読み込みで初期状態に戻ります）</td></tr>
+      <tr><td>Snowflake ML（Feature Store ・ Model Registry）</td><td>離職（XGBoost）・上司と部下の関係性（LightGBM）・配置適合（XGBoost）を予測し、SHAP で要因を計算します</td><td>同じ特徴量・ラベル・探索範囲で手元で学習した結果を同梱（離職予測の交差検証 AUC 0.95）</td></tr>
+      <tr><td>Cortex AI_COMPLETE</td><td>評価コメントの 5 軸採点、離職の根拠文、異動の比較分析、玉突きのコメント、施策の提案</td><td>プロンプトに入ったデータから、事前に決めたルールで作るサンプル応答（「【サンプル】」表示）</td></tr>
+      <tr><td>Cortex Search ／ Cortex Agent ＋ Semantic View</td><td>人材の意味検索と、自然言語の質問への回答</td><td>キーワードでの検索で代用。エージェントはクイック質問 5 問に SQL で回答</td></tr>
+      <tr><td>マスキング ／ 行アクセスポリシー ／ ACCESS_HISTORY</td><td>ロールごとの表示と、アクセスの監査</td><td>画面はそのまま。アクセス履歴は、このタブで API が読んだテーブルを表示</td></tr>
+      <tr><td>Snowflake App Runtime</td><td>Next.js アプリをホスティング（Snowflake の認証・ネットワーク内）</td><td>GitHub Pages の静的ファイル。API はブラウザ内で実行</td></tr>
+    </tbody>
+  </table>
+  <p class="note">サンプル版の評価期間は、データの最終期 2025-H2 から数えて表示します。ログインはパスワードのないデモ用の簡易認証です（Live 版も同じ）。</p>
+</div></section>
+
+<section id="start"><div class="wrap">
+  <div class="eyebrow">はじめかた</div>
+  <h2>まずブラウザで、次に手元で</h2>
+  <div class="steps">
+    <div class="step">
+      <h3>1 · アカウント不要</h3>
+      <p><a href="try/">ホストされたサンプル版</a>を開くか、同じものを手元で動かします。</p>
+      <pre>git clone https://github.com/sfc-gh-hwatari/sfguide-hr-intelligence
+cd sfguide-hr-intelligence/hr-app-v2
+npm ci &amp;&amp; npm run dev:sample</pre>
+    </div>
+    <div class="step">
+      <h3>2 · Live 版を動かす</h3>
+      <p>Snowflake 上で動く Live 版の正式なコードと手順は、元のデモのリポジトリにあります。</p>
+      <ul><li><a href="https://github.com/Snowflake-Labs/sf-samples-jp/tree/main/demo/hr-talent-management">Snowflake-Labs/sf-samples-jp</a> の README の手順 1〜7</li><li>Enterprise 以上・トライアル以外のアカウント、Snowflake Postgres、ACCOUNTADMIN が必要</li><li>使い終わったら teardown.sql で撤去（課金が続きます）</li></ul>
+    </div>
+    <div class="step">
+      <h3>3 · Cortex Code で自分のデータに合わせる</h3>
+      <div class="prompt">「自社の社員マスタと評価テーブルを hr.employees と hr.evaluations の形に合わせるビューを作って」</div>
+      <div class="prompt">「等級ごとの期待水準と重みを、うちの等級制度に合わせて見直して」</div>
+      <div class="prompt">「離職予測の特徴量に、残業時間と有給の取得率を足して再学習して」</div>
+    </div>
+  </div>
+  <div class="credit">
+    <div><b>元のデモ：Ryu Yoshida（Snowflake）。</b>画面・API・SQL・データ生成・ML パイプラインの設計はすべて吉田さんのデモ（<a href="https://github.com/Snowflake-Labs/sf-samples-jp/tree/main/demo/hr-talent-management">Snowflake-Labs/sf-samples-jp</a>、Apache 2.0）によるものです。この公開版では、ブラウザだけで動くサンプル版を加え、元のデモの不具合 3 点（異動ダッシュボード、部門マネージャー・閲覧者の本部の選択肢、社員の新規登録）を直しました（作成: Hiroki Watari）。</div>
+  </div>
+  <p style="margin-top:22px"><a href="https://github.com/sfc-gh-hwatari/sfguide-hr-intelligence#readme">構成・サンプル版のしくみ・開発手順は README へ →</a></p>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  元のデモ: Ryu Yoshida · 公開版: Hiroki Watari（Snowflake Japan）· 最終確認: 2026年12月 · <a href="https://github.com/sfc-gh-hwatari/sfguide-hr-intelligence/blob/main/LICENSE">Apache 2.0</a><br>
+  これは説明用の例で、現状のまま提供します。Snowflake の公式製品ではなく、Snowflake サポートの対象外です。データはすべて架空です。実際の人事データで使う前に、認証・権限・セキュリティを必ず見直してください。
+</div></footer>
+</body>
+</html>

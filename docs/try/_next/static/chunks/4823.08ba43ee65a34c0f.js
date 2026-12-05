@@ -1,0 +1,5 @@
+"use strict";(self.webpackChunk_N_E=self.webpackChunk_N_E||[]).push([[4823],{94823:(s,t,r)=>{r.r(t),r.d(t,{POST:()=>n});var e=r(35945),a=r(16757),i=r(23413);async function n(s){let t=await (0,i.Ht)(),r=(0,i.cl)(t,["HR_ADMIN","HR_MANAGER"]);if(!r.ok)return e.R.json(r.body,{status:r.status});try{let{scenarioId:t}=await s.json();if(!t)return e.R.json({error:"scenarioId is required"},{status:400});let[r]=await (0,a.E)("SELECT status FROM hr.whatif_scenarios WHERE scenario_id = $1",[t]);if(!r)return e.R.json({error:"シナリオが見つかりません"},{status:404});if("draft"!==r.status&&"revision_requested"!==r.status)return e.R.json({error:`現在のステータス(${r.status})ではレビュー依頼できません`},{status:400});return await (0,a.E)(`UPDATE hr.whatif_scenarios
+       SET status = 'pending_review', submitted_at = NOW()
+       WHERE scenario_id = $1`,[t]),await (0,a.E)(`UPDATE hr.whatif_scenario_actions
+       SET status = 'pending'
+       WHERE scenario_id = $1 AND status NOT IN ('approved', 'revised')`,[t]),e.R.json({success:!0,scenarioId:t})}catch(s){return console.error("Submit error:",s),e.R.json({error:"レビュー依頼に失敗しました"},{status:500})}}}}]);

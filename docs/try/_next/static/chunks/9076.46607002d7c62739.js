@@ -1,0 +1,14 @@
+"use strict";(self.webpackChunk_N_E=self.webpackChunk_N_E||[]).push([[9076],{49076:(t,e,s)=>{s.r(e),s.d(e,{GET:()=>o,PUT:()=>n});var i=s(35945),a=s(16757),r=s(23413);async function o(t,{params:e}){if(!await (0,r.Ht)())return i.R.json({error:"Unauthorized"},{status:401});let{id:s}=await e,n=Number(s),[_]=await (0,a.E)(`SELECT simulation_id, simulation_name, trigger_type, trigger_employee_id, status, finalized_at, submitted_at, resolved_at
+     FROM hr.chain_simulations WHERE simulation_id = $1`,[n]);if(!_)return i.R.json({error:"Not found"},{status:404});let d=await (0,a.E)(`SELECT st.step_order, st.employee_id, st.from_dept_id, st.to_dept_id,
+            st.match_score, st.ai_comment, st.status AS step_status,
+            st.reviewer_comment, st.reviewed_at,
+            e.last_name || ' ' || e.first_name AS employee_name, e.employee_code,
+            fd.dept_name AS from_dept_name, td.dept_name AS to_dept_name,
+            p.grade
+     FROM hr.chain_simulation_steps st
+     JOIN hr.employees e ON st.employee_id = e.employee_id
+     LEFT JOIN hr.departments fd ON st.from_dept_id = fd.dept_id
+     LEFT JOIN hr.departments td ON st.to_dept_id = td.dept_id
+     LEFT JOIN hr.positions p ON e.position_id = p.position_id
+     WHERE st.simulation_id = $1
+     ORDER BY st.step_order`,[n]);return i.R.json({simulation:_,steps:d})}async function n(t,{params:e}){if(!await (0,r.Ht)())return i.R.json({error:"Unauthorized"},{status:401});let{id:s}=await e,o=Number(s);try{let{simulationName:e,steps:s}=await t.json(),[r]=await (0,a.E)("SELECT status FROM hr.chain_simulations WHERE simulation_id = $1",[o]);if(!r)return i.R.json({error:"Not found"},{status:404});if("draft"!==r.status&&"revision_requested"!==r.status)return i.R.json({error:`ステータス(${r.status})では編集できません`},{status:400});if(e&&await (0,a.E)("UPDATE hr.chain_simulations SET simulation_name = $1 WHERE simulation_id = $2",[e,o]),await (0,a.E)("DELETE FROM hr.chain_simulation_steps WHERE simulation_id = $1",[o]),s&&s.length>0){let t=[],e=[],i=1;for(let a=0;a<s.length;a++){let r=s[a];t.push(`($${i++}, $${i++}, $${i++}, $${i++}, $${i++}, $${i++}, $${i++}, 'pending')`),e.push(o,a+1,r.employeeId,r.fromDeptId,r.toDeptId,r.matchScore,r.aiComment)}await (0,a.E)(`INSERT INTO hr.chain_simulation_steps (simulation_id, step_order, employee_id, from_dept_id, to_dept_id, match_score, ai_comment, status) VALUES ${t.join(", ")}`,e)}return await (0,a.E)("UPDATE hr.chain_simulations SET status = 'draft' WHERE simulation_id = $1",[o]),i.R.json({success:!0,simulationId:o})}catch(t){return console.error("Chain update error:",t),i.R.json({error:"更新に失敗しました"},{status:500})}}}}]);
