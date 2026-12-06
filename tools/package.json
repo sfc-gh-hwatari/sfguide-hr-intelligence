@@ -4,8 +4,10 @@
   "type": "module",
   "description": "Checks and screenshots of the browser-only sample build (Playwright).",
   "scripts": {
+    "serve": "node serve-pages.mjs ../docs sfguide-hr-intelligence 4390",
     "smoke": "node smoke.mjs",
     "interact": "node interact.mjs",
+    "deeplink": "node deeplink.mjs",
     "capture": "node capture-screenshots.mjs"
   },
   "devDependencies": {

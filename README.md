@@ -50,13 +50,13 @@ npm ci
 npm run dev:sample   # http://localhost:3000/sfguide-hr-intelligence/try/
 ```
 
-GitHub Pages 用の静的ビルドを作り直す場合は `npm run build:try` を実行します。結果は `docs/try/` に出力されます。
+GitHub Pages 用の静的ビルドを作り直す場合は `npm run build:try` を実行します。結果は `docs/try/` と `docs/404.html` に出力されます。公開前に GitHub Pages と同じ配信（404 の扱いを含む）で確かめるには、`node tools/serve-pages.mjs docs sfguide-hr-intelligence 4390` を実行して http://localhost:4390/sfguide-hr-intelligence/try/ を開きます。
 
 ## サンプル版のしくみ
 
 - **API のコードはそのまま**: 画面は `fetch("/api/...")` でデータを取ります。サンプル版では `src/sample/install.ts` が同じオリジンの `/api/*` への要求をブラウザ内で受け取り、`src/sample/api.ts` が `src/middleware.ts` と元の API ハンドラー（`src/app/api/**/route.ts`、74 本）をそのまま呼びます。
 - **DB はブラウザ内の Postgres**: 元の API が使う `@/lib/postgres` を、PGlite（WebAssembly 版の Postgres）に差し替えています。元の SQL がそのまま動きます。入力した内容はタブの中だけにあり、再読み込みで初期状態に戻ります。
-- **差し替えるのはサーバー側の部品だけ**: `next.config.ts` のサンプル版の設定で、`@/lib/postgres`・`@/lib/sf-client`・`@/lib/session`・`@/lib/data-path`・`next/server`・`next/headers`・`next/navigation`・`next/link` を `src/sample/shims/` に差し替えます（`src/` の元のコードからの import だけ）。画面遷移は `src/sample/router.tsx` が受け持ち、静的ビルドは 1 ページです。
+- **差し替えるのはサーバー側の部品だけ**: `next.config.ts` のサンプル版の設定で、`@/lib/postgres`・`@/lib/sf-client`・`@/lib/session`・`@/lib/data-path`・`next/server`・`next/headers`・`next/navigation`・`next/link` を `src/sample/shims/` に差し替えます（`src/` の元のコードからの import だけ）。画面遷移は `src/sample/router.tsx` が受け持ち、静的ビルドは 1 ページです。画面の URL を直接開いたり再読み込みしたりしたときは、GitHub Pages が返す `docs/404.html`（同じアプリ）がその画面を開きます。
 - **Snowflake 側はサンプル応答**: `SNOWFLAKE.CORTEX.COMPLETE` は `src/sample/ai.ts` が、プロンプトに入ったデータ（氏名・スキル・評価・SHAP の要因）から決まったルールで答えます。Cortex Search はキーワード検索（`src/sample/search.ts`）、Cortex Agent は画面のクイック質問 5 問に SQL で答えます（`src/sample/agent.ts`）。アクセス履歴は、このタブで API が読んだテーブルを表示します。
 - **データは元のスクリプトで作る**: `sample-data/build.mjs` が、元の `sql/setup_postgres.sql` と `scripts/` の生成スクリプト（`generate_data.py`・`generate_ml_inputs.py`・`setup_line_manager_demo.py`・`setup_score_standards.js`）を、手を加えずに PGlite に対して実行します。乱数のシードが固定なので、元のデモと同じ社員（課長の内田洋平は ID 8869 など）になります。
 - **ML は手元で再現**: `sample-data/build_ml_results.py` が、`build_feature_tables.py` と `ml_pipeline_v3.py` の特徴量 SQL を Postgres に移し、同じラベル式・モデル・探索範囲で学習・推論し、SHAP と類似事例を求めて `hr_lake.*` に入れます（離職予測の交差検証 AUC 0.95）。Feature Store・Model Registry は使わず、Cortex が書く根拠文は定型文です。画面から読まない ML の入力テーブル 3 つ（`peer_feedback`・`oneonone_analysis`・`employee_profiles`）は、配布する DB では空にしています。
